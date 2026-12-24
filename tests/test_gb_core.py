@@ -11,8 +11,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from gb_core import (
+    DEFAULT_PREFILL_TEXT,
+    AutoPrefillPolicy,
     detect_project_profile,
     extract_generic_symbols,
+    format_initial_binding,
     hidden_startupinfo,
     ignore_globs_for_profile,
     win_creationflags,
@@ -93,6 +96,46 @@ class TestGbCore(unittest.TestCase):
         self.assertTrue(is_transport_error(BrokenPipeError("pipe")))
         self.assertTrue(is_transport_error(RuntimeError("MCP server 'x' closed stdout.")))
         self.assertFalse(is_transport_error(ValueError("bad args")))
+
+    def test_autoprefill_policy_lifecycle(self):
+        policy = AutoPrefillPolicy()
+
+        # Unbound conversation is untouched.
+        d = policy.observe("chat-daily", "")
+        self.assertFalse(d.should_prefill)
+        self.assertEqual(d.reason, "unbound")
+
+        # Bind conversation -> empty input triggers compact @Gemini Bridge prefill.
+        policy.bind_chat("chat-dev", session_id="GB-8890-CBAD-A12B")
+        d1 = policy.observe("chat-dev", "")
+        self.assertTrue(d1.should_prefill)
+        self.assertEqual(d1.text, DEFAULT_PREFILL_TEXT)
+
+        # Never overwrite user text.
+        d2 = policy.observe("chat-dev", "@Gemini Bridge 再帮我测一下")
+        self.assertFalse(d2.should_prefill)
+        self.assertEqual(d2.reason, "non_empty")
+
+        # If user manually deletes/clears the prefilled tag, do NOT fight them.
+        d3 = policy.observe("chat-dev", "")
+        self.assertFalse(d3.should_prefill)
+        self.assertEqual(d3.reason, "user_cleared")
+        d4 = policy.observe("chat-dev", "")
+        self.assertFalse(d4.should_prefill)
+        self.assertEqual(d4.reason, "suppressed")
+
+        # After sending a message, suppression resets for the next turn.
+        policy.mark_sent("chat-dev")
+        d5 = policy.observe("chat-dev", "")
+        self.assertTrue(d5.should_prefill)
+        self.assertEqual(d5.text, "@Gemini Bridge ")
+
+        # Disabled policy never prefills.
+        policy.set_enabled(False)
+        self.assertFalse(policy.observe("chat-dev", "").should_prefill)
+
+        self.assertIn("GB-8890-CBAD-A12B", format_initial_binding("GB-8890-CBAD-A12B"))
+        self.assertEqual(policy.snapshot()["bound_count"], 1)
 
 
 if __name__ == "__main__":

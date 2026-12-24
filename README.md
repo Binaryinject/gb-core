@@ -8,6 +8,7 @@
 - `gb_core.project_profile`：轻量级项目类型识别（`git`、`svn`、`unity`、`node`、`python`、`rust`、`go`）以及对应的默认 `ripgrep` 忽略规则（覆盖 `dist/`、`build/`、`.next/`、`.turbo/`、`target/`、`.venv/`、`__pycache__/`、`coverage/`、`vendor/` 等）。
 - `gb_core.outline_langs`：零依赖的多语言符号提取器，支持 `.py`、`.js`、`.jsx`、`.ts`、`.tsx`、`.go`、`.rs`。
 - `gb_core.mcp_client`：可复用的 stdio JSON-RPC `StdioMcpSession`，内置 4 KB `stderr` 环形缓冲与断管/EOF 1 次自动重启重试（`is_transport_error()`）。
+- `gb_core.autoprefill`：已绑定对话空输入框自动预填 `@Gemini Bridge ` 状态机（`AutoPrefillPolicy`、`PrefillDecision`、`format_initial_binding()`）——仅对已绑定对话续填、不覆盖已有输入、手动清空后不抢填，发送后自动复位。
 
 ## 安装
 
